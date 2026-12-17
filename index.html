@@ -11,6 +11,8 @@
        either decoding. Keep rendered text ASCII-safe in this app; comments
        are free to use whatever, they are never decoded for display. -->
   <title>Trampoline Judge Scoring &mdash; SportzSoft</title>
+  <!-- Hidden until the app's own stylesheets are in (see the LoadAllStyles call at the bottom). -->
+  <style id="ssStylesHide">html{visibility:hidden}</style>
 
   <!--
     ttJudgeScoring — the Trampoline & Tumbling judge app.
@@ -58,15 +60,18 @@
        read that as a token, not a reference to LiveMeet (see the header in
        tnt.css). This app does NOT load lm.css, so tnt.css falls back to
        the px literals in its var() defaults, which is supported. -->
-  <link href="/../apps/_shared/tnt/tnt.css" rel="stylesheet" />
-  <link href="assets/css/tt.css" rel="stylesheet" />
+  <!-- tnt.css and tt.css (in that order) are inserted here by LoadAllStyles at the bottom of the page, each with its own
+       release version (ssLoadScripts.js). -->
+  <style id="ssCssA"></style>
 
   <!-- SportzSoft framework, loaded as CLASSIC scripts by ssLoadScripts.js.
        app.js is a separate ES module below: the $.getScript() chain in
        ssLoadScripts.js cannot parse import/export, and this layer sets
        window globals (thePageController, thisMeet, ssMeet, serverAPI, …)
        that the module reads directly. Same split LiveMeet and Portal use. -->
-  <script src="/../Scripts/ssLoadScripts.js?V=1.21"></script>
+  <!-- The ?V= on ssLoadScripts.js is set by hand - nothing can version the file that does the versioning. Change it
+       whenever Scripts/ssLoadScripts.js changes. -->
+  <script src="/../Scripts/ssLoadScripts.js?V=2.3"></script>
   <script>
   // ORDER MATTERS — several of these declare `class X extends Y` at file
   // scope, so a base class that has not loaded yet is a ReferenceError
@@ -90,7 +95,8 @@
       'ssMeetCommon.js',
       'Visibility.core.js',
       'Visibility.timers.js',
-      'MeetTNT.js'
+      'MeetTNT.js',
+      'ssJudgePerf.js'
   ];
   </script>
 </head>
@@ -216,18 +222,18 @@
      Judge-app specific, so they live HERE and not in apps/_shared/tnt —
      that folder is only for markup BOTH apps use. -->
 <template id="tmAccordionItem" style="display:none;">
-  <div class="accordion-item" id="ac{{DayNo}}">
-      <h4 class="accordion-header" role="tab"><button class="accordion-button p-2" type="button" data-bs-toggle="collapse" data-bs-target="#acJudge .acItem-{{DayNo}}" aria-expanded="true" aria-controls="acJudge .acItem-{{DayNo}}" style="color: #236dc2;"><strong>{{ScheduleDate}}</strong></button></h4>
-      <div class="accordion-collapse acItem-{{DayNo}} show" role="tabpanel" data-bs-parent="#acJudge">
+  <div class="accordion-item" id="ac{DayNo}">
+      <h4 class="accordion-header" role="tab"><button class="accordion-button p-2" type="button" data-bs-toggle="collapse" data-bs-target="#acJudge .acItem-{DayNo}" aria-expanded="true" aria-controls="acJudge .acItem-{DayNo}" style="color: #236dc2;"><strong>{{ScheduleDate}}</strong></button></h4>
+      <div class="accordion-collapse acItem-{DayNo} show" role="tabpanel" data-bs-parent="#acJudge" data-day="{DayNo}">
         <div class="accordion-body p-2">
-          <p class="mb-0 acContent">content</p>
+          <div class="mb-0 acContent" id="acContent{DayNo}"></div>
         </div>
       </div>
   </div>
 </template>
 
 <template id="tmFlightCard" style="display:none;">
-  <div class="card flightCard flight-{{Status}}" style="margin-bottom:6px;" data-id="{{MeetTimeBlockSegmentId}}">
+  <div class="card flightCard {{CardClass}}" style="margin-bottom:6px;" id="fc{MeetTimeBlockSegmentId}" data-id="{MeetTimeBlockSegmentId}">
     <div class="card-body shadow-sm justify-content-between flCard-Body">
       <div class="row">
         <div class="col-3">
@@ -239,7 +245,7 @@
             <div class="flFlightLabel">{{SegmentLabel}}</div>
           </div>
           <div class="d-flex justify-content-between">
-            <h6 class="mt-2">{{SportEventName}}</h6><button class="btn btn-secondary btn-sm btOpenFlight" type="button">Open</button>
+            <h6 class="mt-2">{{SportEventName}}</h6><button class="btn btn-secondary btn-sm btOpenFlight {{OpenClass}}" type="button">{{OpenText}}</button>
           </div>
         </div>
       </div>
@@ -277,10 +283,24 @@
      #pnSchedule (which is inside its own .lm-tnt section above). -->
 <div id="lmTntDialogs" class="lm-tnt"></div>
 
-<script type="module" src="assets/js/app.js"></script>
+<!-- The app's stylesheets and its ES module (assets/js/app.js and everything it imports) are loaded by ssLoadScripts.js so
+     every file carries its own release version: no ?V= to maintain here or in the import statements. This is not inside the
+     jQuery ready handler below so that a jQuery failure cannot leave the page hidden. -->
+<script>
+  try {
+    LoadAllStyles(['/../apps/_shared/tnt/tnt.css', 'assets/css/tt.css'], 'ssCssA', function () {
+      ssRevealPage();
+    });
+    LoadModuleApp('assets/js/app.js');
+  } catch (e) {
+    console.error('ssLoadScripts is not available - the page cannot start: ' + e.message);
+    var hide = document.getElementById('ssStylesHide');
+    if (hide) hide.remove();
+  }
+</script>
 
 <!-- Boot handshake. The framework loads ASYNCHRONOUSLY (the $.getScript
-     chain in ssLoadScripts.js) while app.js is a deferred module — neither
+     chain in ssLoadScripts.js) while app.js is a module loaded by LoadModuleApp — neither
      can assume it finished first, so each signals the other and whichever
      arrives last does the boot. Copied from apps/LiveMeet/index.html; it
      is the same two-script-worlds problem. -->
